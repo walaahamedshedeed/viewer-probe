@@ -153,7 +153,15 @@ function tile(s){
   if(pic.dataset.h !== html){
     const img = pic.querySelector("img");
     if(img && s.snap && pic.dataset.kind === "img" && !top === !pic.querySelector(".alarm")){
+      // same layout: update in place so the picture doesn't flicker, alarm text included
       img.src = s.snap; pic.querySelector(".fmt").textContent = s.info.video + (s.speed? " · "+s.speed.toFixed(2)+"x":"");
+      const al = pic.querySelector(".alarm");
+      if(al && top){
+        al.className = "alarm " + top.severity;
+        al.textContent = top.kind.replace(/_/g," ").toUpperCase() + " · " + top.detail +
+          (top.since ? " · " + hms(Date.now()/1000 - top.since) : "") +
+          (s.alarms.length > 1 ? " · +" + (s.alarms.length - 1) + " more" : "");
+      }
     } else pic.innerHTML = html;
     pic.dataset.h = html; pic.dataset.kind = s.snap ? "img" : "other";
   }

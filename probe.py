@@ -939,7 +939,7 @@ class Source:
             self.out_us = -1          # out_time restarts at 0 for every new ffmpeg process
             self.v_edges.clear(); self.a_edges.clear(); self.sync_cur.clear(); self.clock_lat.clear()
             try:
-                self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+                self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=-1,
                                              stdin=stdin if stdin is not None else subprocess.DEVNULL,
                                              pass_fds=tuple(w for r, w in pipes.values()))
             except FileNotFoundError:

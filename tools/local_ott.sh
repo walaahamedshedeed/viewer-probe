@@ -7,6 +7,8 @@ set -u
 DIR=/tmp/ott
 PORT_UDP=5200
 PORT_HTTP=8088
+SIZE="${SIZE:-640x360}"      # keep it light: a laptop also has to decode every stream
+VBITRATE="${VBITRATE:-1M}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 if [ "${1:-}" = "stop" ]; then
@@ -22,7 +24,7 @@ rm -f "$DIR"/hls/* "$DIR"/dash/*
 
 # 1. test signal (bars, tone, flash/beep, clock strip) as UDP
 python3 "$HERE/bars_sync_gen.py" --out "udp://127.0.0.1:$PORT_UDP?pkt_size=1316" \
-    --size 1280x720 --vbitrate 3M > /tmp/ott_gen.log 2>&1 &
+    --size "$SIZE" --vbitrate "$VBITRATE" > /tmp/ott_gen.log 2>&1 &
 
 # 2. packager: the same stream as 2-second HLS segments and 2-second DASH segments
 ffmpeg -nostdin -hide_banner -loglevel error \
