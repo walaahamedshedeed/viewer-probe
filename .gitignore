@@ -1,0 +1,9 @@
+# local settings: real stream URLs, Redis passwords, internal IPs
+config.json
+# runtime data: database, thumbnails, daily CSVs
+data/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+.venv/

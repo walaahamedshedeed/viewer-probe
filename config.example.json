@@ -1,0 +1,64 @@
+{
+  "site": "MCR",
+  "title": "VIEWER PROBE",
+  "listen": "0.0.0.0:8090",
+  "data_dir": "data",
+
+  "redis":   {"enabled": false, "host": "127.0.0.1", "port": 6379, "password": "", "channel": "mcr.device.alerts"},
+  "webhook": {"enabled": false, "url": "http://aiops-hub.local:8000/alerts"},
+
+  "thresholds": {
+    "black":    {"raise_s": 3, "clear_s": 2},
+    "freeze":   {"raise_s": 3, "clear_s": 2, "detect_s": 2, "noise_db": -60},
+    "silence":  {"raise_s": 4, "clear_s": 2, "detect_s": 1, "level_db": -60},
+    "down":     {"stall_s": 8, "clear_s": 3},
+    "loudness": {"target_lufs": -23.0, "tolerance_lu": 3.0, "raise_s": 30, "clear_s": 10},
+    "true_peak": {"max_dbtp": -1.0, "raise_s": 2, "clear_s": 10},
+    "decode_errors": {"per_min": 20, "clear_s": 60},
+    "manifest": {"stale_factor": 3.0, "segment_check_every": 5, "return_after_s": 30},
+    "ad_break": {"grace_s": 30},
+    "content_match": {"enabled": true, "max_distance": 14, "window_s": 90, "raise_s": 20, "clear_s": 5},
+    "lip_sync": {"audio_late_ms": 60, "audio_early_ms": 40, "raise_s": 10, "clear_s": 10, "beep_db": -35},
+    "srt": {"drops_per_min": 1, "loss_pct": 10.0, "clear_s": 60},
+    "clock": {"max_latency_s": 0}
+  },
+
+  "sources": [
+    {
+      "id": "web_main", "name": "WEB APPS MAIN", "note": "CloudFront",
+      "type": "hls", "group": "channel_1", "variant": "highest",
+      "url": "https://cdn-a.example.com/live/channel1/master.m3u8"
+    },
+    {
+      "id": "web_backup", "name": "WEB APPS BACKUP", "note": "Fastly",
+      "type": "hls", "group": "channel_1", "variant": "lowest",
+      "url": "https://cdn-b.example.com/live/channel1/master.m3u8"
+    },
+    {
+      "id": "smart_tv", "name": "SMART TV", "note": "DASH",
+      "type": "dash", "group": "channel_1",
+      "url": "https://cdn-a.example.com/live/channel1/manifest.mpd"
+    },
+    {
+      "id": "srt_pgm", "name": "SRT PGM CONTRIB", "note": "Encoder 1 → playout", "priority": true,
+      "sync_test": false, "srt_stats": true,
+      "type": "srt", "group": "channel_1",
+      "url": "srt://10.0.0.20:9000?mode=caller&latency=200000&timeout=5000000"
+    },
+    {
+      "id": "udp_mcr", "name": "UDP MCR OUT", "note": "Multicast 239.1.1.10",
+      "type": "udp", "group": "channel_1",
+      "url": "udp://239.1.1.10:5000?localaddr=10.0.0.5&fifo_size=1000000&overrun_nonfatal=1&timeout=5000000"
+    },
+    {
+      "id": "srt_line_test", "name": "SRT LINE-UP TEST", "note": "bars + flash/beep from tools/",
+      "type": "srt", "sync_test": true,
+      "url": "srt://10.0.0.21:9000?mode=caller&latency=200000"
+    },
+    {
+      "id": "rtmp_social", "name": "RTMP SOCIAL", "note": "Restream pull", "enabled": false,
+      "type": "rtmp", "group": "channel_1",
+      "url": "rtmp://10.0.0.30/live/channel1"
+    }
+  ]
+}

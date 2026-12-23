@@ -1,0 +1,6 @@
+config.json
+data/
+docs/
+.git/
+__pycache__/
+*.zip

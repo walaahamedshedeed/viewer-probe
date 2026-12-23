@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viewer Probe</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#0b0e11; --panel:#12171c; --line:#222a32; --text:#d6dde4; --dim:#6b7783;
+  --ok:#3ecf7a; --warn:#f2b53a; --fault:#ff4d4f; --probe:#4aa3ff;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px}
+header{display:flex;align-items:center;gap:22px;padding:10px 16px;border-bottom:1px solid var(--line);
+  background:#0e1216;position:sticky;top:0;z-index:5}
+header .brand{font-weight:700;letter-spacing:.12em;font-size:15px}
+header .site{color:var(--dim);letter-spacing:.1em;border-left:1px solid var(--line);padding-left:14px}
+header .counts{display:flex;gap:18px;margin-left:auto;color:var(--dim);letter-spacing:.08em}
+header .counts b{font-size:15px;margin-right:4px}
+.c-ok b{color:var(--ok)} .c-warn b{color:var(--warn)} .c-fault b{color:var(--fault)}
+header .clock{text-align:right;min-width:150px}
+header .clock .t{font-size:22px;font-weight:700;letter-spacing:.06em}
+header .clock .u{color:var(--dim);font-size:10px}
+main{padding:12px 16px;display:grid;gap:12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;cursor:pointer;
+  display:flex;flex-direction:column}
+.tile.sel{outline:1px solid var(--probe)}
+.tile.WARN{border-color:var(--warn)}
+.tile.FAULT{border-color:var(--fault);animation:flash 1s steps(2) infinite}
+@keyframes flash{50%{border-color:#5a1a1b}}
+.th{display:flex;align-items:flex-start;gap:8px;padding:8px 10px}
+.th .n{font-weight:700;letter-spacing:.06em}
+.th .s{color:var(--dim);font-size:10px;margin-top:2px}
+.th .pri{color:var(--warn);font-size:10px;margin-left:6px}
+.flags{margin-left:auto;display:flex;gap:3px}
+.flags span{border:1px solid var(--line);color:var(--dim);font-size:10px;padding:1px 4px}
+.flags span.on{color:var(--text)}
+.badge{border:1px solid var(--ok);color:var(--ok);font-size:11px;padding:3px 8px;letter-spacing:.06em;white-space:nowrap}
+.badge.WARN{border-color:var(--warn);color:var(--warn)}
+.badge.FAULT{border-color:var(--fault);color:#fff;background:var(--fault)}
+.pic{position:relative;aspect-ratio:16/9;background:#05070a;display:flex;align-items:center;justify-content:center}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic .fmt{position:absolute;left:6px;top:6px;background:#000a;padding:2px 6px;font-size:11px}
+.pic .alarm{position:absolute;inset:auto 0 0 0;background:#c21d1fdd;color:#fff;padding:6px 8px;font-weight:700;
+  letter-spacing:.05em;font-size:12px}
+.pic .alarm.WARN{background:#a8780fdd}
+.pic .nopic{color:var(--dim)}
+.pic canvas{width:100%;height:100%}
+.meters{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.meters div{padding:6px 8px;border-right:1px solid var(--line)}
+.meters div:last-child{border-right:0}
+.meters label{display:block;color:var(--dim);font-size:9px;letter-spacing:.08em}
+.meters b{font-size:20px}
+.meters b.bad{color:var(--warn)}
+.rends{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-top:1px solid var(--line)}
+.rends span{font-size:10px;padding:1px 5px;border:1px solid var(--ok);color:var(--ok)}
+.rends span.bad{border-color:var(--fault);color:var(--fault)}
+.rends span.dec{background:#1b2a20}
+.rends span.info{border-color:var(--line);color:var(--text)}
+.rends span.ad{border-color:var(--probe);color:var(--probe)}
+.low{display:grid;gap:12px;grid-template-columns:2fr 1fr}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.panel .ph{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);
+  letter-spacing:.08em;font-weight:700}
+.panel .ph .sp{margin-left:auto}
+.panel .ph button{background:none;border:1px solid var(--line);color:var(--dim);font-family:inherit;font-size:10px;
+  padding:2px 7px;cursor:pointer}
+.panel .ph button.on{color:var(--text);border-color:var(--dim)}
+#trend{width:100%;height:220px;display:block}
+.ev{max-height:260px;overflow:auto}
+.ev table{width:100%;border-collapse:collapse;font-size:11px}
+.ev td{padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.ev .FAULT{color:var(--fault)} .ev .WARN{color:var(--warn)} .ev .INFO{color:var(--probe)}
+.ev .open{color:var(--fault);font-weight:700}
+a.dl{color:var(--dim);font-size:10px}
+@media (max-width:900px){.low{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" id="title">VIEWER PROBE</div>
+  <div class="site" id="site">SITE —</div>
+  <div class="counts">
+    <span>SOURCES <b id="n-src" style="color:var(--text)">0</b></span>
+    <span class="c-ok"><b id="n-ok">0</b>ON AIR</span>
+    <span class="c-warn"><b id="n-warn">0</b>WARN</span>
+    <span class="c-fault"><b id="n-fault">0</b>FAULT</span>
+  </div>
+  <div class="clock"><div class="t" id="clock">--:--:--</div><div class="u" id="uptime"></div></div>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="low">
+    <div class="panel">
+      <div class="ph"><span id="trend-title">AUDIO TREND</span>
+        <span class="sp"></span>
+        <button data-w="300" class="on">5 MIN</button><button data-w="3600">1 HR</button><button data-w="86400">24 HR</button>
+        <span id="trend-now" style="font-weight:400;color:var(--dim)"></span>
+      </div>
+      <canvas id="trend"></canvas>
+    </div>
+    <div class="panel">
+      <div class="ph">EVENTS <span class="sp"></span><a class="dl" id="dl" href="/api/report">TODAY CSV</a></div>
+      <div class="ev"><table id="ev"></table></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let sel = null, win = 300, last = null;
+const fmt = (v, d=1) => v === null || v === undefined ? "—" : Number(v).toFixed(d);
+const hms = s => { s = Math.floor(s); if(s < 60) return s + "s"; const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
+  return (h? h+"h ":"") + m + "m"; };
+const tstr = ts => new Date(ts*1000).toLocaleTimeString([], {hour12:false});
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function tile(s){
+  let el = document.getElementById("t-"+s.id);
+  if(!el){
+    el = document.createElement("div");
+    el.id = "t-"+s.id; el.className = "tile";
+    el.innerHTML = `<div class="th"><div><div class="n"></div><div class="s"></div></div>
+      <div class="flags"><span>A</span><span>V</span><span>S</span></div><div class="badge"></div></div>
+      <div class="pic"></div><div class="meters">
+      <div><label>LOUDNESS LUFS-S</label><b class="lu">—</b></div>
+      <div><label>TRUE PEAK dBTP</label><b class="tp">—</b></div>
+      <div><label class="lal">LATENCY s</label><b class="la">—</b></div>
+      <div><label>AVAIL 24H %</label><b class="av">—</b></div></div>
+      <div class="rends" style="display:none"></div>`;
+    el.onclick = () => { sel = s.id; drawTrend(true); document.querySelectorAll(".tile").forEach(t=>t.classList.remove("sel")); el.classList.add("sel"); };
+    $("#grid").appendChild(el);
+    if(!sel){ sel = s.id; el.classList.add("sel"); }
+  }
+  el.className = "tile " + s.state + (sel === s.id ? " sel" : "");
+  el.querySelector(".n").innerHTML = esc(s.name) + (s.priority ? '<span class="pri">PRIORITY</span>' : "");
+  el.querySelector(".s").textContent = [s.note, s.type.toUpperCase(), s.info.audio].filter(Boolean).join(" · ");
+  const f = el.querySelectorAll(".flags span");
+  ["A","V","S"].forEach((k,i)=> f[i].classList.toggle("on", !!s.flags[k]));
+  const b = el.querySelector(".badge");
+  const down = s.alarms.find(a => a.kind === "down");
+  b.className = "badge " + s.state;
+  b.textContent = s.state === "OK" ? "ON AIR" : down ? "DOWN" : s.state;
+  const pic = el.querySelector(".pic");
+  const top = s.alarms.sort((a,b)=> (a.severity==="FAULT"?0:1)-(b.severity==="FAULT"?0:1))[0];
+  let html = "";
+  if(s.snap) html = `<img src="${s.snap}" alt=""><div class="fmt">${esc(s.info.video)}${s.speed? " · "+s.speed.toFixed(2)+"x":""}</div>`;
+  else if(s.has_audio) html = `<canvas></canvas><div class="fmt">AUDIO · ${esc(s.info.audio)}</div>`;
+  else html = `<div class="nopic">NO SIGNAL</div>`;
+  if(top) html += `<div class="alarm ${top.severity}">${esc(top.kind.replace(/_/g," ").toUpperCase())} · ${esc(top.detail)}${top.since? " · "+hms(Date.now()/1000-top.since):""}${s.alarms.length>1? " · +"+(s.alarms.length-1)+" more":""}</div>`;
+  if(pic.dataset.h !== html){
+    const img = pic.querySelector("img");
+    if(img && s.snap && pic.dataset.kind === "img" && !top === !pic.querySelector(".alarm")){
+      img.src = s.snap; pic.querySelector(".fmt").textContent = s.info.video + (s.speed? " · "+s.speed.toFixed(2)+"x":"");
+    } else pic.innerHTML = html;
+    pic.dataset.h = html; pic.dataset.kind = s.snap ? "img" : "other";
+  }
+  if(!s.snap && s.has_audio) audioBar(pic.querySelector("canvas"), s.m);
+  const lo = el.querySelector(".lu"); lo.textContent = fmt(s.s);
+  lo.classList.toggle("bad", s.alarms.some(a=>a.kind==="loudness"));
+  const tp = el.querySelector(".tp"); tp.textContent = fmt(s.tp);
+  tp.classList.toggle("bad", s.alarms.some(a=>a.kind==="true_peak"));
+  const la = el.querySelector(".la");
+  if(s.sync_test){
+    el.querySelector(".lal").textContent = "AV SYNC ms";
+    la.textContent = s.sync_ms == null ? "—" : (s.sync_ms > 0 ? "+" : "") + s.sync_ms;
+    la.title = "+ = audio late, - = audio early";
+    la.classList.toggle("bad", s.alarms.some(a=>a.kind==="lip_sync"));
+  } else {
+    el.querySelector(".lal").textContent = s.latency_source === "clock" ? "E2E LATENCY s" : "LATENCY s";
+    la.textContent = s.latency == null ? "—" : s.latency.toFixed(s.latency < 10 ? 2 : 1);
+  }
+  el.querySelector(".av").textContent = s.availability == null ? "—" : s.availability.toFixed(s.availability >= 99.99 ? 2 : 3);
+  const r = el.querySelector(".rends");
+  const chips = [];
+  if(s.ad_open) chips.push(`<span class="ad">IN AD BREAK</span>`);
+  if(s.renditions && s.renditions.length)
+    s.renditions.forEach(v => chips.push(`<span class="${v.ok?"":"bad"} ${v.decoded?"dec":""}" title="${esc(v.err)}">${esc(v.res||"")} ${(v.bw/1e6).toFixed(1)}M${v.decoded?" ◉":""}</span>`));
+  if(s.srt){
+    const x = s.srt, bad = s.alarms.some(a=>a.kind==="srt_link") ? "bad" : "info";
+    chips.push(`<span class="${bad}" title="SRT link, last minute">SRT RTT ${fmt(x.rtt_ms)} ms · lost ${x.loss_pct ?? "—"}% · resent ${x.retrans ?? "—"} · dropped ${x.dropped ?? "—"} · buffer ${x.latency_ms ?? "—"} ms</span>`);
+  }
+  if(s.sync_test && s.latency != null)
+    chips.push(`<span class="info" title="from the test signal's clock strip">E2E latency ${s.latency.toFixed(2)} s</span>`);
+  r.style.display = chips.length ? "flex" : "none";
+  r.innerHTML = chips.join("");
+}
+
+function audioBar(c, m){
+  if(!c) return; const w = c.width = c.clientWidth, h = c.height = c.clientHeight, x = c.getContext("2d");
+  x.fillStyle = "#05070a"; x.fillRect(0,0,w,h);
+  const v = m == null ? -70 : Math.max(-70, Math.min(0, m)); const fr = (v+70)/70;
+  x.fillStyle = v > -14 ? "#f2b53a" : "#3ecf7a"; x.fillRect(20, h-20-(h-40)*fr, w-40, (h-40)*fr);
+  x.fillStyle = "#d6dde4"; x.font = "bold 34px monospace"; x.textAlign = "center";
+  x.fillText(m == null ? "—" : m.toFixed(1), w/2, h/2+12);
+}
+
+async function poll(){
+  try{
+    const r = await fetch("/api/status"); last = await r.json();
+    $("#title").textContent = last.title; $("#site").textContent = "SITE " + last.site;
+    $("#n-src").textContent = last.counts.sources; $("#n-ok").textContent = last.counts.ok;
+    $("#n-warn").textContent = last.counts.warn; $("#n-fault").textContent = last.counts.fault;
+    $("#uptime").textContent = "UP " + hms(last.uptime) + " · " + new Date().toDateString();
+    last.sources.forEach(tile);
+    document.title = (last.counts.fault ? "● " + last.counts.fault + " FAULT · " : "") + "Viewer Probe";
+  }catch(e){ console.error(e); $("#site").textContent = "PROBE UNREACHABLE"; }
+}
+
+async function events(){
+  try{
+    const r = await fetch("/api/events?limit=80"); const ev = await r.json();
+    const names = Object.fromEntries((last?.sources||[]).map(s=>[s.id,s.name]));
+    $("#ev").innerHTML = ev.map(e => `<tr><td>${tstr(e.start)}</td><td class="${e.severity}">${e.severity}</td>
+      <td>${esc(names[e.source]||e.source)}</td><td>${esc(e.kind)}</td>
+      <td class="${e.end||e.severity==="INFO"?"":"open"}">${e.end ? (e.end-e.start).toFixed(0)+"s" : (e.severity==="INFO"?"":"OPEN")}</td>
+      <td style="color:var(--dim)">${esc(e.detail)}</td></tr>`).join("");
+  }catch(e){}
+}
+
+async function drawTrend(force){
+  if(!sel) return;
+  const s = last?.sources.find(x=>x.id===sel);
+  $("#trend-title").textContent = (s? s.name : sel).toUpperCase() + " · AUDIO TREND (M)";
+  let d; try{ d = await (await fetch(`/api/trend?id=${encodeURIComponent(sel)}&window=${win}`)).json(); }catch(e){ return; }
+  const c = $("#trend"), w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio;
+  const x = c.getContext("2d"); x.scale(devicePixelRatio, devicePixelRatio);
+  const W = c.clientWidth, H = c.clientHeight, L = 34, T = 8, B = 18;
+  x.clearRect(0,0,W,H); x.font = "10px monospace"; x.fillStyle = "#6b7783"; x.strokeStyle = "#222a32";
+  const lo = -60, hi = 0, y = v => T + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * (H - T - B);
+  for(let v = 0; v >= lo; v -= 10){ x.beginPath(); x.moveTo(L, y(v)); x.lineTo(W, y(v)); x.stroke(); x.fillText(v, 4, y(v)+3); }
+  x.strokeStyle = "#4aa3ff55"; x.setLineDash([4,4]); x.beginPath(); x.moveTo(L, y(-23)); x.lineTo(W, y(-23)); x.stroke(); x.setLineDash([]);
+  const pts = d.points.filter(p => p.m !== null);
+  const t1 = Date.now()/1000, t0 = t1 - win, X = t => L + (t - t0) / win * (W - L);
+  x.strokeStyle = "#3ecf7a"; x.lineWidth = 1.2; x.beginPath();
+  let prev = null;
+  pts.forEach(p => { const gap = prev && p.t - prev > (win > 3600 ? 180 : 5);
+    if(!prev || gap) x.moveTo(X(p.t), y(p.m)); else x.lineTo(X(p.t), y(p.m)); prev = p.t; });
+  x.stroke();
+  x.fillStyle = "#6b7783";
+  [0, .25, .5, .75, 1].forEach(f => { const t = t0 + f*win; const lbl = win > 3600 ? new Date(t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false}) : tstr(t);
+    x.fillText(lbl, Math.min(W-50, X(t) - (f? 20:0)), H - 4); });
+  $("#trend-now").textContent = s && s.m != null ? " " + s.m.toFixed(1) + " LUFS-M" : "";
+}
+
+document.querySelectorAll(".ph button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".ph button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  win = +b.dataset.w; drawTrend(true); });
+setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString([], {hour12:false}); }, 250);
+poll(); events();
+setInterval(poll, 1000); setInterval(events, 3000);
+setInterval(() => drawTrend(false), 2000); setTimeout(() => drawTrend(true), 800);
+</script>
+</body>
+</html>

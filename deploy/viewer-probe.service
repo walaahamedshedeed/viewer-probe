@@ -1,0 +1,21 @@
+[Unit]
+Description=Viewer-side stream probe (OTT + contribution)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=probe
+Group=probe
+WorkingDirectory=/opt/viewer-probe
+ExecStart=/usr/bin/python3 /opt/viewer-probe/probe.py -c /opt/viewer-probe/config.json
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=15
+# keep ffmpeg children in the same cgroup so they are stopped with the service
+KillMode=control-group
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target
